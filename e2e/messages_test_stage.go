@@ -1,0 +1,102 @@
+package e2e
+
+import (
+	"encoding/json"
+	"fmt"
+	"lunar_rockets/internal/api/model"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+)
+
+type MessageTestStage struct {
+	t            *testing.T
+	testRocketID uuid.UUID
+	err          error
+	statusCode   int
+}
+
+func NewMessageTestStage(t *testing.T) *MessageTestStage {
+	return &MessageTestStage{
+		t: t,
+	}
+}
+
+func (s *MessageTestStage) NoSnapshotIsAvailable(opts ...RocketAggregateOption) {
+	resp, err := http.Get(fmt.Sprintf("http://localhost:8080/rockets?id=%s", s.testRocketID.String()))
+	s.statusCode = resp.StatusCode
+
+	assert.NoError(s.t, err)
+	assert.Equal(s.t, http.StatusNotFound, resp.StatusCode, "Expected 404 Not Found for unknown snapshot")
+}
+
+func (s *MessageTestStage) ASnapshotIsAvailable(opts ...RocketAggregateOption) {
+
+	resp, err := http.Get(fmt.Sprintf("http://localhost:8080/rockets?id=%s", s.testRocketID.String()))
+	s.statusCode = resp.StatusCode
+	if err != nil {
+		s.err = fmt.Errorf("Failed to send GET request: %v", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
+		s.err = fmt.Errorf("Unexpected status code: got %v, want 200 or 201", resp.StatusCode)
+	}
+
+	var aggregate model.RocketAggregate
+	err = json.NewDecoder(resp.Body).Decode(&aggregate)
+	if err != nil {
+		s.err = fmt.Errorf("Failed to decode response body: %v", err)
+		return
+	}
+
+	assertResponse(s.t, aggregate, opts)
+
+}
+
+func (s *MessageTestStage) ATestRocket() {
+	s.testRocketID = uuid.New()
+}
+
+func (s *MessageTestStage) ARocketMessageIsSent(opts ...RocketOption) {
+
+	request := model.RocketMessage{}
+
+	for _, opt := range opts {
+		request = opt(request)
+	}
+
+	bytes, err := json.Marshal(request)
+
+	if err != nil {
+		s.t.Error("Error serializing the request into JSON")
+	}
+
+	resp, err := http.Post("http://localhost:8080/messages", "application/json", strings.NewReader(string(bytes)))
+	s.statusCode = resp.StatusCode
+	if err != nil {
+		s.err = fmt.Errorf("Failed to send POST request: %v", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
+		s.err = fmt.Errorf("Unexpected status code: got %v, want 200 or 201", resp.StatusCode)
+	}
+
+}
+
+func (s *MessageTestStage) NoError() {
+	assert.NoError(s.t, s.err)
+}
+
+func (s *MessageTestStage) HTTPStatusCodeIs(code int) {
+	assert.Equal(s.t, code, s.statusCode)
+}
+
+func (s *MessageTestStage) SomeTimePasses(duration time.Duration) {
+	time.Sleep(duration)
+}
