@@ -1,4 +1,8 @@
 
+## Summary
+
+This is the implementation of the Lunar Rockets code challenge by Victor Ferrer Posa.
+
 ## Running instructions
 
 At the project's root folder, execute:
@@ -36,7 +40,7 @@ In the server logs, you can see the requests being logged:
 
 ```
 
-Then, in order to get the status of a particular rocket (jq helps reading the JSON):
+Then, in order to get the status of a particular rocket (`jq` helps reading the JSON):
 
 ```
 curl -s -X GET localhost:8080/rockets?id=f9fd3459-ed56-5d78-b1fe-b547966417b9 | jq .
@@ -79,7 +83,7 @@ To get all rockets:
 
 ### cmd/lunar_rockets
 
-Program entrypoint. Eventually this will be the entrypoint of a Docker image.
+Program entrypoint. Eventually this will be the entrypoint of a `docker` image.
 
 ### e2e
 
@@ -98,15 +102,57 @@ Code that connects to the in-memory database and executes DDL statements to crea
 
 ## Design decisions
 
-The approach taken, given the requirements and time constraints, is to create a simple Event Sourcing service with two main components:
-- A `HTTP handler` that stores incoming messages into a persistent storage. No semantic validation is to be done at this point, besides checking for duplicated messages (which will be just ignored for idempotency).
-- A `Snapshot manager` that will:
-    - Receive `GET` requests and return the latest state (snapshot) for a given rocket.
-- The strategy for calculating the snapshot is an eager one. See "Point of Discussion: Snapshot strategy".
+### High level components
 
-TODO: Diagram?
+The approach taken, given the requirements and time constraints, is to create a simple Event Sourcing service with three main functionalities:
 
-The usage of these two components introduces a decoupling point between writing and reading. We could even use such decoupling point to separate both components in services that could be scaled up independently.
+- A `message writer` that stores incoming messages into a persistent storage. This message storage will be our source of truth.
+No semantic validation is to be done at this point, besides checking for duplicated messages (which will be just ignored for idempotency).
+
+- A `snapshot manager` that will calculate the latest state (snapshot) for a given rocket and store it in the database, as long as all the pending messages have arrived. If there are missing events, the snapshot will not be calculated in order to avoid returning inconsistent information to the user (like, a negative speed value if a `RocketSpeedIncreased` message is temporarily lost).
+- The strategy for calculating the snapshot is an eager one. See `Points of Discussion: Snapshot strategy`.
+
+- A `snapshot reader` that will read the available snapshots from the database.
+
+The usage of these three components introduces a decoupling point between writing messages and calculating and reading snapshots. We could even use such decoupling point to separate both components in services that could be scaled up independently.
+
+### Database entities
+
+Messages:
+
+```
+	CREATE TABLE IF NOT EXISTS messages (
+		id TEXT PRIMARY KEY,
+		rocket_id TEXT not NULL,
+		message_number INTEGER not null,
+		message_type TEXT NOT NULL,
+		payload TEXT NOT NULL,
+		message_time TIMESTAMP NOT NULL,
+		UNIQUE(rocket_id, message_number)
+	);
+```
+
+There is a `unique` constraint in the pair (`rocket_id` and `message_number`). This prevents duplicated events to be stored if received more than once.
+
+Also, to simplify the management of the different messages types, the payload is stored as `TEXT` and deserialized when needed (namely, to apply the message on top of the current snapshot).
+
+Snapshots:
+
+```
+	CREATE TABLE IF NOT EXISTS snapshots (
+		id TEXT PRIMARY KEY,
+		rocket_id TEXT not NULL,
+		seq_number INTEGER NOT NULL,
+		type TEXT NOT NULL,
+		speed INTEGER NOT NULL,
+		mission TEXT NOT NULL,
+		exploded_reason TEXT,
+		UNIQUE(rocket_id, seq_number)
+	);
+```
+This is a projection of the state of the rocket after the receival of the messages. As discussed above, this is not the source of truth (messages are) and it will not be recalculated until all the messages with lower seuquence numbers are accounted for.
+
+
 
 ## Testing strategy
 
@@ -116,14 +162,17 @@ Given the time constraints, I have taken the approach of having just end-to-end 
 - Receive duplicated messages.
 - Receive out of order messages.
 
+A better approach would be to also include unit tests in places well algorithm complexity is found (like when applying domain events or when deciding whether the snapshot should be calculated or not).
+
 ## Shortcuts taken
 
 ### DBMS
+
 I have chosen `SQL-Lite3` in-memory database in order to speed up development. This is obviously not suitable for production and instead something like an external `PostgreSQL` database should be used, which should include:
 - Configuration settings injected via environment variables.
-- Migration files should be kept in order to store and apply any future schema changes. 
+- Migration files should be kept in order to store and apply any future schema changes. If K8s is going to be chosen as the container orchestator, such migration is to be done in an init container.
  
-To fix this, expected changes in the code are minimal, as the database connection is passed via dependency injection.
+To swap `SQL-Lite` by other more serious DBMS, we should expect minimal changes in the code, as the database connection is passed via dependency injection.
 
 ### Docker
 
@@ -141,7 +190,24 @@ Also, the service does not implement:
 
 ### Snapshot strategy
 
-TODO: Why eager, options available
+The strategy for calculating snapshots used in this implementations is an `eager` one. What does that mean? It means that whenever an event is stored for a rocket, we try to update the rocket snapshot (we do so in the message handler although in a separate Go routine).
+
+This has some advantages:
+- Faster to implement. Also less complex and less error prone.
+- Snapshots are made available for the customer faster.
+
+And some drawbacks:
+- This puts a lot of pressure on the database as whenever an event is received, we check if we can rebild the snapshot but querying the rocket events whose sequence number is higher than the snapshot sequence number.
+
+Other alternatives to calculate the snapshot could be:
+- Do it every X seconds.
+- Do it every X messages received.
+
+Usually, we could know which strategy is better if we knew the traffic patterns, for instance:
+- What is the expected peak load?
+- When a message is misplaced, how long does it usually take to arrive?
+- etc.
+
 
 ### Error handling
 

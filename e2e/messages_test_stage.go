@@ -18,16 +18,18 @@ type MessageTestStage struct {
 	testRocketID uuid.UUID
 	err          error
 	statusCode   int
+	baseURL      string
 }
 
 func NewMessageTestStage(t *testing.T) *MessageTestStage {
 	return &MessageTestStage{
-		t: t,
+		t:       t,
+		baseURL: "http://localhost:8080",
 	}
 }
 
 func (s *MessageTestStage) NoSnapshotIsAvailable(opts ...RocketAggregateOption) {
-	resp, err := http.Get(fmt.Sprintf("http://localhost:8080/rockets?id=%s", s.testRocketID.String()))
+	resp, err := http.Get(fmt.Sprintf("%s/rockets?id=%s", s.baseURL, s.testRocketID.String()))
 	s.statusCode = resp.StatusCode
 
 	assert.NoError(s.t, err)
@@ -36,7 +38,7 @@ func (s *MessageTestStage) NoSnapshotIsAvailable(opts ...RocketAggregateOption) 
 
 func (s *MessageTestStage) ASnapshotIsAvailable(opts ...RocketAggregateOption) {
 
-	resp, err := http.Get(fmt.Sprintf("http://localhost:8080/rockets?id=%s", s.testRocketID.String()))
+	resp, err := http.Get(fmt.Sprintf("%s/rockets?id=%s", s.baseURL, s.testRocketID.String()))
 	s.statusCode = resp.StatusCode
 	if err != nil {
 		s.err = fmt.Errorf("Failed to send GET request: %v", err)
@@ -76,7 +78,7 @@ func (s *MessageTestStage) ARocketMessageIsSent(opts ...RocketOption) {
 		s.t.Error("Error serializing the request into JSON")
 	}
 
-	resp, err := http.Post("http://localhost:8080/messages", "application/json", strings.NewReader(string(bytes)))
+	resp, err := http.Post(fmt.Sprintf("%s/messages", s.baseURL), "application/json", strings.NewReader(string(bytes)))
 	s.statusCode = resp.StatusCode
 	if err != nil {
 		s.err = fmt.Errorf("Failed to send POST request: %v", err)

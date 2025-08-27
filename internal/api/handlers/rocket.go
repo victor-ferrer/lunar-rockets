@@ -13,13 +13,6 @@ type RocketHandler struct {
 	repo *repository.SnapshotRepository
 }
 
-type RocketResponse struct {
-	Channel    uuid.UUID `json:"channel"`
-	Mission    string    `json:"mission"`
-	Speed      string    `json:"speed"` //TODO numeric type
-	Rockettype string    `json:"type"`
-}
-
 func NewRocketHandler(repo *repository.SnapshotRepository) *RocketHandler {
 	return &RocketHandler{
 		repo: repo,

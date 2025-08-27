@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/log"
 )
 
 type MessageHandler struct {
@@ -36,9 +35,8 @@ func (h *MessageHandler) HandlePostMessage(c *fiber.Ctx) error {
 	err := h.repo.Save(*event)
 
 	if err != nil {
-		log.Errorf("saving message to db:%v", err)
-
-		// FIXME after moving to PostgreSQL we should reconsider this
+		// FIXME after moving to PostgreSQL we should reconsider this,
+		// Probably a typed error would be better
 		if strings.Contains(err.Error(), "UNIQUE constraint failed") {
 			c.SendStatus(409)
 			return nil
