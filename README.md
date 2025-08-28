@@ -43,7 +43,7 @@ In the server logs, you can see the requests being logged:
 Then, in order to get the status of a particular rocket (`jq` helps reading the JSON):
 
 ```
-curl -s -X GET localhost:8080/rocketsd=<<rocket uuid>>
+curl -s -X GET localhost:8080/rockets=<<rocket uuid>>
 ```
 
 Sample:
@@ -166,7 +166,6 @@ Snapshots:
 ```
 This is a projection of the state of the rocket after the receival of the messages. As discussed above, this is not the source of truth (messages are) and it will not be recalculated until all the messages with lower sequence numbers are accounted for.
 
-
 ## Testing strategy
 
 Given the time constraints, I have taken the approach of having just end-to-end test cases that cover all the use cases:
@@ -194,6 +193,7 @@ I wanted to focus on the functionality and the test coverage so I have not added
 ### Missing functionalities
 
 Also, the service does not implement:
+- Configuration: Port and database connection settings are hardcoded.
 - Proper signal catching and graceful shutdown.
 - Logging: Only the access logs from the web server are available, as well as some error logs from the Snapshot manager.
 - Caching.
