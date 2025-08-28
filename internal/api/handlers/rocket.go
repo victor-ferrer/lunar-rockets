@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"lunar_rockets/internal/api/model"
 	"lunar_rockets/internal/domain"
 
@@ -33,14 +32,7 @@ func (r *RocketHandler) HandleGetAll(c *fiber.Ctx) error {
 		modelRockets = append(modelRockets, model.ConvertToModel(rocket))
 	}
 
-	bytes, err := json.Marshal(modelRockets)
-
-	if err != nil {
-		c.SendStatus(500)
-		return err
-	}
-
-	c.SendString(string(bytes))
+	c.JSON(modelRockets)
 	return nil
 }
 
@@ -59,14 +51,7 @@ func (r *RocketHandler) HandleGetRocketByID(c *fiber.Ctx) error {
 		return nil
 	}
 
-	bytes, err := json.Marshal(model.ConvertToModel(rocketSnapshot))
-
-	if err != nil {
-		c.SendStatus(500)
-		return err
-	}
-
-	c.SendString(string(bytes))
+	c.JSON(model.ConvertToModel(rocketSnapshot))
 
 	return nil
 
