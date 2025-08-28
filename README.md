@@ -173,6 +173,7 @@ Given the time constraints, I have taken the approach of having just end-to-end 
 - Receiving messages of each type and getting the status of the rocket.
 - Receive duplicated messages.
 - Receive out of order messages.
+- Retrieve both all snapshots and by ID.
 
 A better approach would be to also include unit tests in places where algorithm complexity is found (like when applying domain events or when deciding whether the snapshot should be calculated or not).
 
