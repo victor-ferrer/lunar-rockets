@@ -72,7 +72,7 @@ func (snpm *SnapshotManager) EventCreated(evt domain.RocketMessage) {
 
 		for _, e := range events {
 			if snapshot.SeqNumber+1 != int64(e.Metadata.MessageNumber) {
-				log.Warn("missing message [%d] detected for rocket %s: %v", snapshot.SeqNumber+1, id.String(), err)
+				log.Warnf("missing message [%d] detected for rocket %s", snapshot.SeqNumber+1, id.String())
 				return
 			}
 			err = snapshot.Apply(e)
