@@ -7,17 +7,17 @@ import (
 	"github.com/google/uuid"
 )
 
-type SnapshotRepository struct {
+type DBSnapshotRepository struct {
 	db *sql.DB
 }
 
-func NewSnapshotRepository(db *sql.DB) *SnapshotRepository {
-	return &SnapshotRepository{
+func NewDBSnapshotRepository(db *sql.DB) *DBSnapshotRepository {
+	return &DBSnapshotRepository{
 		db: db,
 	}
 }
 
-func (r *SnapshotRepository) LoadByID(id uuid.UUID) (*domain.RocketAggregate, error) {
+func (r *DBSnapshotRepository) LoadByID(id uuid.UUID) (*domain.RocketAggregate, error) {
 
 	row := r.db.QueryRow(`
 		SELECT rocket_id, seq_number, type, speed, mission, exploded_reason
@@ -35,7 +35,7 @@ func (r *SnapshotRepository) LoadByID(id uuid.UUID) (*domain.RocketAggregate, er
 	return result, nil
 }
 
-func (r *SnapshotRepository) Save(snp domain.RocketAggregate) error {
+func (r *DBSnapshotRepository) Save(snp domain.RocketAggregate) error {
 	_, err := r.db.Exec(`
 		INSERT INTO snapshots (rocket_id, seq_number, type, speed, mission, exploded_reason)
 		VALUES (?, ?, ?, ?, ?, ?)
@@ -44,7 +44,7 @@ func (r *SnapshotRepository) Save(snp domain.RocketAggregate) error {
 	return err
 }
 
-func (r *SnapshotRepository) Update(snp domain.RocketAggregate) error {
+func (r *DBSnapshotRepository) Update(snp domain.RocketAggregate) error {
 	_, err := r.db.Exec(`
 		UPDATE snapshots
 		SET seq_number = ?, type = ?, speed = ?, mission = ?, exploded_reason = ?
@@ -54,7 +54,7 @@ func (r *SnapshotRepository) Update(snp domain.RocketAggregate) error {
 	return err
 }
 
-func (r *SnapshotRepository) LoadAll() []domain.RocketAggregate {
+func (r *DBSnapshotRepository) LoadAll() []*domain.RocketAggregate {
 	rows, err := r.db.Query(`
 		SELECT rocket_id, seq_number, type, speed, mission, exploded_reason
 		FROM snapshots
@@ -65,7 +65,7 @@ func (r *SnapshotRepository) LoadAll() []domain.RocketAggregate {
 		return nil
 	}
 
-	var results []domain.RocketAggregate
+	var results []*domain.RocketAggregate
 
 	for rows.Next() {
 		result := domain.NewRocketAggregate()
@@ -73,7 +73,7 @@ func (r *SnapshotRepository) LoadAll() []domain.RocketAggregate {
 		if err != nil {
 			return nil
 		}
-		results = append(results, *result)
+		results = append(results, result)
 	}
 
 	return results

@@ -9,11 +9,17 @@ import (
 )
 
 type SnapshotManager struct {
-	snapshotRepo *repository.SnapshotRepository
+	snapshotRepo SnapshotRepository
 	msgRepo      repository.MessageRepository
 }
 
-func NewSnapshotManager(snpRepo *repository.SnapshotRepository, msgRepo repository.MessageRepository) *SnapshotManager {
+type SnapshotRepository interface {
+	LoadByID(id uuid.UUID) (*domain.RocketAggregate, error)
+	Save(snp domain.RocketAggregate) error
+	Update(snp domain.RocketAggregate) error
+}
+
+func NewSnapshotManager(snpRepo SnapshotRepository, msgRepo repository.MessageRepository) *SnapshotManager {
 
 	return &SnapshotManager{
 		snapshotRepo: snpRepo,

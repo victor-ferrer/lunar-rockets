@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"lunar_rockets/internal/api/model"
@@ -14,11 +15,12 @@ import (
 )
 
 type MessageTestStage struct {
-	t            *testing.T
-	testRocketID uuid.UUID
-	err          error
-	statusCode   int
-	baseURL      string
+	t                  *testing.T
+	testRocketID       uuid.UUID
+	secondTestRocketID uuid.UUID
+	err                error
+	statusCode         int
+	baseURL            string
 }
 
 func NewMessageTestStage(t *testing.T) *MessageTestStage {
@@ -29,7 +31,7 @@ func NewMessageTestStage(t *testing.T) *MessageTestStage {
 }
 
 func (s *MessageTestStage) NoSnapshotIsAvailable(opts ...RocketAggregateOption) {
-	resp, err := http.Get(fmt.Sprintf("%s/rockets?id=%s", s.baseURL, s.testRocketID.String()))
+	resp, err := http.Get(fmt.Sprintf("%s/rockets/%s", s.baseURL, s.testRocketID.String()))
 	s.statusCode = resp.StatusCode
 
 	assert.NoError(s.t, err)
@@ -38,7 +40,8 @@ func (s *MessageTestStage) NoSnapshotIsAvailable(opts ...RocketAggregateOption) 
 
 func (s *MessageTestStage) ASnapshotIsAvailable(opts ...RocketAggregateOption) {
 
-	resp, err := http.Get(fmt.Sprintf("%s/rockets?id=%s", s.baseURL, s.testRocketID.String()))
+	testURL := fmt.Sprintf("%s/rockets/%s", s.baseURL, s.testRocketID.String())
+	resp, err := http.Get(testURL)
 	s.statusCode = resp.StatusCode
 	if err != nil {
 		s.err = fmt.Errorf("Failed to send GET request: %v", err)
@@ -47,6 +50,7 @@ func (s *MessageTestStage) ASnapshotIsAvailable(opts ...RocketAggregateOption) {
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
 		s.err = fmt.Errorf("Unexpected status code: got %v, want 200 or 201", resp.StatusCode)
+		return
 	}
 
 	var aggregate model.RocketAggregate
@@ -62,6 +66,10 @@ func (s *MessageTestStage) ASnapshotIsAvailable(opts ...RocketAggregateOption) {
 
 func (s *MessageTestStage) ATestRocket() {
 	s.testRocketID = uuid.New()
+}
+
+func (s *MessageTestStage) ASecondTestRocket() {
+	s.secondTestRocketID = uuid.New()
 }
 
 func (s *MessageTestStage) ARocketMessageIsSent(opts ...RocketOption) {
@@ -91,6 +99,26 @@ func (s *MessageTestStage) ARocketMessageIsSent(opts ...RocketOption) {
 
 }
 
+func (s *MessageTestStage) AllSnapshotsAreAvailable(optsMap map[uuid.UUID][]RocketAggregateOption) {
+	resp, err := http.Get(fmt.Sprintf("%s/rockets", s.baseURL))
+	s.statusCode = resp.StatusCode
+
+	assert.NoError(s.t, err)
+
+	var response []model.RocketAggregate
+	err = json.NewDecoder(resp.Body).Decode(&response)
+	if err != nil {
+		s.err = fmt.Errorf("Failed to decode response body: %v", err)
+		return
+	}
+
+	assert.Equal(s.t, len(optsMap), len(response), fmt.Sprintf("Expected %d snapshots", len(optsMap)))
+
+	for _, resp := range response {
+		assertResponse(s.t, resp, optsMap[resp.Id])
+	}
+}
+
 func (s *MessageTestStage) NoError() {
 	assert.NoError(s.t, s.err)
 }
@@ -101,4 +129,13 @@ func (s *MessageTestStage) HTTPStatusCodeIs(code int) {
 
 func (s *MessageTestStage) SomeTimePasses(duration time.Duration) {
 	time.Sleep(duration)
+}
+
+func (s *MessageTestStage) AnEmptySnapshotTable() {
+	db, err := sql.Open("sqlite3", "file:memdb1?mode=memory&cache=shared")
+	assert.NoError(s.t, err)
+	defer db.Close()
+
+	_, err = db.Exec("DELETE FROM snapshots")
+	assert.NoError(s.t, err)
 }

@@ -7,7 +7,7 @@ import (
 
 func ConnectAndInitDB() (*sql.DB, error) {
 
-	db, err := sql.Open("sqlite3", ":memory:")
+	db, err := sql.Open("sqlite3", "file:memdb1?mode=memory&cache=shared")
 	if err != nil {
 		log.Fatalf("opening the database connection: %v", err)
 	}

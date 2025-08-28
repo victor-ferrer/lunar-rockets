@@ -4,6 +4,8 @@ import (
 	"lunar_rockets/internal"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 func TestMain(m *testing.M) {
@@ -66,7 +68,7 @@ func TestProcessRocketLaunchedMessage(t *testing.T) {
 	s.NoError()
 
 	// When
-	s.SomeTimePasses(2 * time.Second)
+	s.SomeTimePasses(500 * time.Millisecond)
 
 	// Then
 	s.ASnapshotIsAvailable(WithRocketAggregateID(s.testRocketID),
@@ -105,7 +107,7 @@ func TestProcessRocketSpeedIncreasedMessage(t *testing.T) {
 	s.NoError()
 
 	// When
-	s.SomeTimePasses(2 * time.Second)
+	s.SomeTimePasses(500 * time.Millisecond)
 
 	// Then
 	s.ASnapshotIsAvailable(WithRocketAggregateID(s.testRocketID),
@@ -145,7 +147,7 @@ func TestProcessRocketSpeedDecreasedMessage(t *testing.T) {
 	s.NoError()
 
 	// When
-	s.SomeTimePasses(2 * time.Second)
+	s.SomeTimePasses(500 * time.Millisecond)
 
 	// Then
 	s.ASnapshotIsAvailable(WithRocketAggregateID(s.testRocketID),
@@ -185,7 +187,7 @@ func TestProcessRocketMissionChangedMessage(t *testing.T) {
 	s.NoError()
 
 	// When
-	s.SomeTimePasses(2 * time.Second)
+	s.SomeTimePasses(500 * time.Millisecond)
 
 	// Then
 	s.ASnapshotIsAvailable(WithRocketAggregateID(s.testRocketID),
@@ -225,7 +227,7 @@ func TestProcessRocketExplodedMessage(t *testing.T) {
 	s.NoError()
 
 	// When
-	s.SomeTimePasses(2 * time.Second)
+	s.SomeTimePasses(500 * time.Millisecond)
 
 	// Then
 	s.ASnapshotIsAvailable(WithRocketAggregateID(s.testRocketID),
@@ -265,7 +267,7 @@ func TestProcessOutOfOrderMessage(t *testing.T) {
 
 	s.NoError()
 
-	s.SomeTimePasses(2 * time.Second)
+	s.SomeTimePasses(500 * time.Millisecond)
 
 	// Then
 	s.ASnapshotIsAvailable(WithRocketAggregateID(s.testRocketID),
@@ -287,7 +289,7 @@ func TestProcessOutOfOrderMessage(t *testing.T) {
 
 	s.NoError()
 
-	s.SomeTimePasses(2 * time.Second)
+	s.SomeTimePasses(500 * time.Millisecond)
 
 	// Then the snapshot should be updated correctly
 	s.ASnapshotIsAvailable(WithRocketAggregateID(s.testRocketID),
@@ -311,5 +313,61 @@ func TestGetUnknowSnapshot(t *testing.T) {
 
 	// Then
 	s.NoSnapshotIsAvailable()
+
+}
+
+func TestGetAllSnapshots(t *testing.T) {
+
+	s := NewMessageTestStage(t)
+
+	// Given
+	s.AnEmptySnapshotTable()
+	s.ATestRocket()
+	s.ARocketMessageIsSent(
+		WithRocketID(s.testRocketID),
+		WithMessageNumber(1),
+		WithRocketInitialSpeed(500),
+		WithRocketType("Falcon-9"),
+		WithRocketMission("ARTEMIS"),
+		WithMessageType("RocketLaunched"),
+		WithTimeSent(time.Now().UTC()))
+
+	s.NoError()
+
+	s.ASecondTestRocket()
+	s.ARocketMessageIsSent(
+		WithRocketID(s.secondTestRocketID),
+		WithMessageNumber(1),
+		WithRocketInitialSpeed(300),
+		WithRocketType("Starship"),
+		WithRocketMission("MARS-1"),
+		WithMessageType("RocketLaunched"),
+		WithTimeSent(time.Now().UTC()))
+
+	s.NoError()
+
+	// When
+	s.SomeTimePasses(500 * time.Millisecond)
+
+	// Then
+	optsMap := make(map[uuid.UUID][]RocketAggregateOption)
+	optsMap[s.testRocketID] = []RocketAggregateOption{
+		WithRocketAggregateID(s.testRocketID),
+		WithRocketAggregateSpeed(500),
+		WithRocketAggregateType("Falcon-9"),
+		WithRocketAggregateMission("ARTEMIS"),
+		WithRocketAggregateExplodedReason(""),
+		WithRocketAggregateSecuenceNumber(1),
+	}
+	optsMap[s.secondTestRocketID] = []RocketAggregateOption{
+		WithRocketAggregateID(s.secondTestRocketID),
+		WithRocketAggregateSpeed(300),
+		WithRocketAggregateType("Starship"),
+		WithRocketAggregateMission("MARS-1"),
+		WithRocketAggregateExplodedReason(""),
+		WithRocketAggregateSecuenceNumber(1),
+	}
+
+	s.AllSnapshotsAreAvailable(optsMap)
 
 }

@@ -3,17 +3,22 @@ package handlers
 import (
 	"encoding/json"
 	"lunar_rockets/internal/api/model"
-	"lunar_rockets/internal/repository"
+	"lunar_rockets/internal/domain"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 )
 
 type RocketHandler struct {
-	repo *repository.SnapshotRepository
+	repo SnapshotRepository
 }
 
-func NewRocketHandler(repo *repository.SnapshotRepository) *RocketHandler {
+type SnapshotRepository interface {
+	LoadByID(id uuid.UUID) (*domain.RocketAggregate, error)
+	LoadAll() []*domain.RocketAggregate
+}
+
+func NewRocketHandler(repo SnapshotRepository) *RocketHandler {
 	return &RocketHandler{
 		repo: repo,
 	}
@@ -23,7 +28,12 @@ func (r *RocketHandler) HandleGetAll(c *fiber.Ctx) error {
 
 	rockets := r.repo.LoadAll()
 
-	bytes, err := json.Marshal(rockets)
+	modelRockets := make([]*model.RocketAggregate, 0, len(rockets))
+	for _, rocket := range rockets {
+		modelRockets = append(modelRockets, model.ConvertToModel(rocket))
+	}
+
+	bytes, err := json.Marshal(modelRockets)
 
 	if err != nil {
 		c.SendStatus(500)
@@ -36,7 +46,8 @@ func (r *RocketHandler) HandleGetAll(c *fiber.Ctx) error {
 
 func (r *RocketHandler) HandleGetRocketByID(c *fiber.Ctx) error {
 
-	id, err := uuid.Parse(c.Query("id"))
+	idStr := c.Params("id")
+	id, err := uuid.Parse(idStr)
 	if err != nil {
 		return err
 	}
@@ -45,7 +56,7 @@ func (r *RocketHandler) HandleGetRocketByID(c *fiber.Ctx) error {
 
 	if err != nil {
 		c.SendStatus(404)
-		return err
+		return nil
 	}
 
 	bytes, err := json.Marshal(model.ConvertToModel(rocketSnapshot))

@@ -43,7 +43,13 @@ In the server logs, you can see the requests being logged:
 Then, in order to get the status of a particular rocket (`jq` helps reading the JSON):
 
 ```
-curl -s -X GET localhost:8080/rockets?id=f9fd3459-ed56-5d78-b1fe-b547966417b9 | jq .
+curl -s -X GET localhost:8080/rocketsd=<<rocket uuid>>
+```
+
+Sample:
+
+```
+curl -s -X GET localhost:8080/rockets?f9fd3459-ed56-5d78-b1fe-b547966417b9 | jq .
 {
   "rocket_id": "f9fd3459-ed56-5d78-b1fe-b547966417b9",
   "seq_number": 1,
@@ -55,10 +61,10 @@ curl -s -X GET localhost:8080/rockets?id=f9fd3459-ed56-5d78-b1fe-b547966417b9 | 
 
 ```
 
-To get all rockets:
+To get all rockets (ordered by their ID):
 
 ```
- curl -X GET -s localhost:8080/rockets/all | jq .
+ curl -X GET -s localhost:8080/rockets/ | jq .
 
 [
   {
@@ -78,6 +84,13 @@ To get all rockets:
   [...]
 ```
 
+Also you can run the E2E tests with: 
+
+```
+go test -v -coverprofile=/tmp/cover lunar_rockets/e2e/ 
+ok  	lunar_rockets/e2e	5.577s	coverage: 94.0% of statements
+
+```
 
 ## Project structure and tech stack
 
@@ -95,22 +108,23 @@ Code that connects to the in-memory database and executes DDL statements to crea
 
 ### Internal
 
-- API: The service bootstrap, web handlers and models.
+- API: Web handlers and models.
 - Domain: Domain objects (`message` and `rocket aggregate`).
 - Repository: Two repositories for the above entities.
 - Snapshot: A snapshot manager that reconstructs the rocket state from the events and stores snapshots when all messages are account for.
+- `service.go`: Component initialization and bootstrap.
 
 ## Design decisions
 
 ### High level components
 
-The approach taken, given the requirements and time constraints, is to create a simple Event Sourcing service with three main functionalities:
+The approach taken, given the requirements and time constraints, is to create a simple `Event Sourcing` service with three main functionalities:
 
 - A `message writer` that stores incoming messages into a persistent storage. This message storage will be our source of truth.
 No semantic validation is to be done at this point, besides checking for duplicated messages (which will be just ignored for idempotency).
 
 - A `snapshot manager` that will calculate the latest state (snapshot) for a given rocket and store it in the database, as long as all the pending messages have arrived. If there are missing events, the snapshot will not be calculated in order to avoid returning inconsistent information to the user (like, a negative speed value if a `RocketSpeedIncreased` message is temporarily lost).
-- The strategy for calculating the snapshot is an eager one. See `Points of Discussion: Snapshot strategy`.
+- The strategy for calculating the snapshot is an `eager` one. See `Points of Discussion: Snapshot strategy`.
 
 - A `snapshot reader` that will read the available snapshots from the database.
 
@@ -150,8 +164,7 @@ Snapshots:
 		UNIQUE(rocket_id, seq_number)
 	);
 ```
-This is a projection of the state of the rocket after the receival of the messages. As discussed above, this is not the source of truth (messages are) and it will not be recalculated until all the messages with lower seuquence numbers are accounted for.
-
+This is a projection of the state of the rocket after the receival of the messages. As discussed above, this is not the source of truth (messages are) and it will not be recalculated until all the messages with lower sequence numbers are accounted for.
 
 
 ## Testing strategy
@@ -162,7 +175,7 @@ Given the time constraints, I have taken the approach of having just end-to-end 
 - Receive duplicated messages.
 - Receive out of order messages.
 
-A better approach would be to also include unit tests in places well algorithm complexity is found (like when applying domain events or when deciding whether the snapshot should be calculated or not).
+A better approach would be to also include unit tests in places where algorithm complexity is found (like when applying domain events or when deciding whether the snapshot should be calculated or not).
 
 ## Shortcuts taken
 
@@ -170,21 +183,21 @@ A better approach would be to also include unit tests in places well algorithm c
 
 I have chosen `SQL-Lite3` in-memory database in order to speed up development. This is obviously not suitable for production and instead something like an external `PostgreSQL` database should be used, which should include:
 - Configuration settings injected via environment variables.
-- Migration files should be kept in order to store and apply any future schema changes. If K8s is going to be chosen as the container orchestator, such migration is to be done in an init container.
+- Migration files should be kept in order to store and apply any future schema changes. If `K8s` is going to be chosen as the container orchestator, such migration is to be done in an init container.
  
 To swap `SQL-Lite` by other more serious DBMS, we should expect minimal changes in the code, as the database connection is passed via dependency injection.
 
 ### Docker
 
-I wanted to focus on the functionality and the test coverage so I have not added the usual Docker image. Such ouput is the most reasonable output for production services (even a Helm Chart with all the K8s resources related to the service would be appropriate.).
+I wanted to focus on the functionality and the test coverage so I have not added the usual Docker image. Such ouput is the most reasonable output for production services (even a `helm chart` with all the K8s resources related to the service would be appropriate.).
 
 ### Missing functionalities
 
 Also, the service does not implement:
 - Proper signal catching and graceful shutdown.
-- Logging: Only the access logs from the web server are available, as well as some error logs from the Snapshot manager
-- Caching
-- Monitoring
+- Logging: Only the access logs from the web server are available, as well as some error logs from the Snapshot manager.
+- Caching.
+- Monitoring.
 
 ## Points of discussion
 
@@ -197,7 +210,7 @@ This has some advantages:
 - Snapshots are made available for the customer faster.
 
 And some drawbacks:
-- This puts a lot of pressure on the database as whenever an event is received, we check if we can rebild the snapshot but querying the rocket events whose sequence number is higher than the snapshot sequence number.
+- This puts a lot of pressure on the database as whenever an event is received, we check if we can rebild the snapshot by querying the rocket events whose sequence number is higher than the snapshot sequence number.
 
 Other alternatives to calculate the snapshot could be:
 - Do it every X seconds.

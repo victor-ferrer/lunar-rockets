@@ -15,6 +15,10 @@ type MessageHandler struct {
 	snapshotMngr snapshot.SnapshotManager
 }
 
+type SnapshotManager interface {
+	EventCreated(evt model.RocketMessage)
+}
+
 func NewMessageHandler(repo repository.MessageRepository, snp snapshot.SnapshotManager) *MessageHandler {
 	return &MessageHandler{
 		repo:         repo,

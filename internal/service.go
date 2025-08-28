@@ -27,7 +27,7 @@ func (s *Service) Start() {
 	defer db.Close()
 
 	msgRepo := repository.NewDBMessageRepository(db)
-	snapshotRepo := repository.NewSnapshotRepository(db)
+	snapshotRepo := repository.NewDBSnapshotRepository(db)
 
 	snapshotMgr := snapshot.NewSnapshotManager(snapshotRepo, msgRepo)
 
@@ -36,8 +36,9 @@ func (s *Service) Start() {
 
 	app.Post("/messages", msgHandler.HandlePostMessage)
 
-	app.Get("/rockets/all", rocketHandler.HandleGetAll)
-	app.Get("/rockets", rocketHandler.HandleGetRocketByID)
+	grp := app.Group("/rockets")
+	grp.Get("/", rocketHandler.HandleGetAll)
+	grp.Get("/:id", rocketHandler.HandleGetRocketByID)
 
 	app.Listen(":8080")
 }
