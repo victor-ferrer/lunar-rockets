@@ -1,16 +1,44 @@
-package sqllite
+package database
 
 import (
 	"database/sql"
+	"fmt"
 	"log"
+	"lunar_rockets/internal/api/config"
+
+	_ "github.com/lib/pq"
+	_ "github.com/mattn/go-sqlite3"
 )
 
-func ConnectAndInitDB() (*sql.DB, error) {
+func ConnectAndInitDB(config *config.Config) (*sql.DB, error) {
 
-	db, err := sql.Open("sqlite3", "file:memdb1?mode=memory&cache=shared")
-	if err != nil {
-		log.Fatalf("opening the database connection: %v", err)
+	var db *sql.DB
+	var err error
+	if config.Envrionment == "TEST" {
+		db, err = sql.Open("sqlite3", "file:memdb1?mode=memory&cache=shared")
+		if err != nil {
+			log.Fatalf("opening the sqllite database connection: %v", err)
+		}
+	} else {
+		postgresDSN := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=%s",
+			config.PostgresConfig.Host,
+			config.PostgresConfig.Port,
+			config.PostgresConfig.User,
+			config.PostgresConfig.Password,
+			config.PostgresConfig.DBName,
+			config.PostgresConfig.SSLMode)
+		db, err = sql.Open("postgres", postgresDSN)
+
+		if err != nil {
+			log.Fatalf("opening the postgres database connection: %v", err)
+		}
 	}
+
+	err = db.Ping()
+	if err != nil {
+		log.Fatal("cannot connect to database:", err)
+	}
+
 	err = initSchema(db)
 	if err != nil {
 		log.Fatalf("creating the database schema: %v", err)
