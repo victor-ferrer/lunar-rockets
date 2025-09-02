@@ -6,28 +6,29 @@ import (
 	"log"
 	"lunar_rockets/internal/api/config"
 
+	"github.com/jmoiron/sqlx"
 	_ "github.com/lib/pq"
 	_ "github.com/mattn/go-sqlite3"
 )
 
-func ConnectAndInitDB(config *config.Config) (*sql.DB, error) {
+func ConnectAndInitDB(config *config.Config) (*sqlx.DB, error) {
 
-	var db *sql.DB
+	var db *sqlx.DB
 	var err error
-	if config.Envrionment == "TEST" {
-		db, err = sql.Open("sqlite3", "file:memdb1?mode=memory&cache=shared")
+	if config.Environment == "TEST" {
+		db, err = sqlx.Connect("sqlite3", "file:memdb1?mode=memory&cache=shared")
 		if err != nil {
 			log.Fatalf("opening the sqllite database connection: %v", err)
 		}
 	} else {
-		postgresDSN := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=%s",
+		postgresDSN := fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=%s",
 			config.PostgresConfig.Host,
 			config.PostgresConfig.Port,
 			config.PostgresConfig.User,
 			config.PostgresConfig.Password,
 			config.PostgresConfig.DBName,
 			config.PostgresConfig.SSLMode)
-		db, err = sql.Open("postgres", postgresDSN)
+		db, err = sqlx.Connect("postgres", postgresDSN)
 
 		if err != nil {
 			log.Fatalf("opening the postgres database connection: %v", err)
@@ -47,10 +48,10 @@ func ConnectAndInitDB(config *config.Config) (*sql.DB, error) {
 
 }
 
-func initSchema(db *sql.DB) error {
+func initSchema(db *sqlx.DB) error {
 	schema := `
 	CREATE TABLE IF NOT EXISTS messages (
-		id TEXT PRIMARY KEY,
+		id BIGSERIAL PRIMARY KEY,
 		rocket_id TEXT not NULL,
 		message_number INTEGER not null,
 		message_type TEXT NOT NULL,
@@ -67,7 +68,7 @@ func initSchema(db *sql.DB) error {
 
 	schema = `
 	CREATE TABLE IF NOT EXISTS snapshots (
-		id TEXT PRIMARY KEY,
+		id BIGSERIAL PRIMARY KEY,
 		rocket_id TEXT not NULL,
 		seq_number INTEGER NOT NULL,
 		type TEXT NOT NULL,
@@ -84,4 +85,12 @@ func initSchema(db *sql.DB) error {
 	}
 
 	return err
+}
+
+func ExecRebound(db *sqlx.DB, query string, args ...interface{}) (sql.Result, error) {
+	return db.Exec(db.Rebind(query), args...)
+}
+
+func QueryRebound(db *sqlx.DB, query string, args ...interface{}) (*sql.Rows, error) {
+	return db.Query(db.Rebind(query), args...)
 }

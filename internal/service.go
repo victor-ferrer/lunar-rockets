@@ -1,13 +1,14 @@
 package internal
 
 import (
-	"database/sql"
 	"log"
 	database "lunar_rockets/infrastructure/sqllite"
 	"lunar_rockets/internal/api/config"
 	"lunar_rockets/internal/api/handlers"
 	"lunar_rockets/internal/repository"
 	"lunar_rockets/internal/snapshot"
+
+	"github.com/jmoiron/sqlx"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/logger"
@@ -42,7 +43,7 @@ func (s *Service) Start() {
 	app.Listen(":8080")
 }
 
-func newDb(config *config.Config) *sql.DB {
+func newDb(config *config.Config) *sqlx.DB {
 	db, err := database.ConnectAndInitDB(config)
 	if err != nil {
 		log.Fatal("connecting to database: %w", err)
