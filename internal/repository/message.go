@@ -1,7 +1,7 @@
 package repository
 
 import (
-	database "lunar_rockets/infrastructure/sqllite"
+	database "lunar_rockets/infrastructure/database"
 	"lunar_rockets/internal/domain"
 
 	"github.com/google/uuid"

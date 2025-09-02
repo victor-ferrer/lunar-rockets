@@ -2,7 +2,7 @@ package internal
 
 import (
 	"log"
-	database "lunar_rockets/infrastructure/sqllite"
+	database "lunar_rockets/infrastructure/database"
 	"lunar_rockets/internal/api/config"
 	"lunar_rockets/internal/api/handlers"
 	"lunar_rockets/internal/repository"
