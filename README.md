@@ -11,7 +11,7 @@ At the project's root folder, execute:
 make run-postgres
 ```
 
-This will spin up a Docker Postgres container. After a couple of seconds, run:
+This will spin up a `PostgreSQL` database inside a `Docker` container. After a couple of seconds, run:
 
 ```
 make run-service
@@ -49,13 +49,13 @@ In the server logs, you can see the requests being logged:
 Then, in order to get the status of a particular rocket (`jq` helps reading the JSON):
 
 ```
-curl -s -X GET localhost:8080/rockets=<<rocket uuid>>
+curl -s -X GET localhost:8080/rockets/<<rocket uuid>>
 ```
 
 Sample:
 
 ```
-curl -s -X GET localhost:8080/rockets?f9fd3459-ed56-5d78-b1fe-b547966417b9 | jq .
+curl -s -X GET localhost:8080/rockets/f9fd3459-ed56-5d78-b1fe-b547966417b9 | jq .
 {
   "rocket_id": "f9fd3459-ed56-5d78-b1fe-b547966417b9",
   "seq_number": 1,
@@ -204,7 +204,7 @@ I wanted to focus on the functionality and the test coverage so I have not added
 ### Missing functionalities
 
 Also, the service does not implement:
-- Configuration: Port is still hardcoded.
+- Configuration: Server port is still hardcoded.
 - Proper signal catching and graceful shutdown.
 - Logging: Only the access logs from the web server are available, as well as some error logs from the Snapshot manager.
 - Caching.
