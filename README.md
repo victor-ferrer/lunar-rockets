@@ -8,7 +8,13 @@ This is the implementation of the Lunar Rockets code challenge by Victor Ferrer 
 At the project's root folder, execute:
 
 ```
-go run cmd/lunar_rockets/main.go
+make run-postgres
+```
+
+This will spin up a `PostgreSQL` database inside a `Docker` container. After a couple of seconds, run:
+
+```
+make run-service
 ```
 
 You should see the Web Server starting up:
@@ -43,13 +49,13 @@ In the server logs, you can see the requests being logged:
 Then, in order to get the status of a particular rocket (`jq` helps reading the JSON):
 
 ```
-curl -s -X GET localhost:8080/rockets=<<rocket uuid>>
+curl -s -X GET localhost:8080/rockets/<<rocket uuid>>
 ```
 
 Sample:
 
 ```
-curl -s -X GET localhost:8080/rockets?f9fd3459-ed56-5d78-b1fe-b547966417b9 | jq .
+curl -s -X GET localhost:8080/rockets/f9fd3459-ed56-5d78-b1fe-b547966417b9 | jq .
 {
   "rocket_id": "f9fd3459-ed56-5d78-b1fe-b547966417b9",
   "seq_number": 1,
@@ -102,9 +108,9 @@ Program entrypoint. Eventually this will be the entrypoint of a `docker` image.
 
 End to end tests and auxiliary code (stages, options and assertions).
 
-### Infrastructure/sqllite
+### Infrastructure/database
 
-Code that connects to the in-memory database and executes DDL statements to create the DB schema.
+Code that connects to the database and executes DDL statements to create the DB schema.
 
 ### Internal
 
@@ -136,7 +142,7 @@ Messages:
 
 ```
 	CREATE TABLE IF NOT EXISTS messages (
-		id TEXT PRIMARY KEY,
+		id BIGSERIAL PRIMARY KEY,
 		rocket_id TEXT not NULL,
 		message_number INTEGER not null,
 		message_type TEXT NOT NULL,
@@ -154,7 +160,7 @@ Snapshots:
 
 ```
 	CREATE TABLE IF NOT EXISTS snapshots (
-		id TEXT PRIMARY KEY,
+		id BIGSERIAL PRIMARY KEY,
 		rocket_id TEXT not NULL,
 		seq_number INTEGER NOT NULL,
 		type TEXT NOT NULL,
@@ -181,11 +187,15 @@ A better approach would be to also include unit tests in places where algorithm 
 
 ### DBMS
 
-I have chosen `SQL-Lite3` in-memory database in order to speed up development. This is obviously not suitable for production and instead something like an external `PostgreSQL` database should be used, which should include:
+I have chosen `SQL-Lite3` in-memory database in order to speed up development. It will be used for running the tests.
+
+For running the service in "production", `PostgresSQL` will be used.
+
+Pending improvements on this topic:
 - Configuration settings injected via environment variables.
 - Migration files should be kept in order to store and apply any future schema changes. If `K8s` is going to be chosen as the container orchestator, such migration is to be done in an init container.
  
-To swap `SQL-Lite` by other more serious DBMS, we should expect minimal changes in the code, as the database connection is passed via dependency injection.
+
 
 ### Docker
 
@@ -194,7 +204,7 @@ I wanted to focus on the functionality and the test coverage so I have not added
 ### Missing functionalities
 
 Also, the service does not implement:
-- Configuration: Port and database connection settings are hardcoded.
+- Configuration: Server port is still hardcoded.
 - Proper signal catching and graceful shutdown.
 - Logging: Only the access logs from the web server are available, as well as some error logs from the Snapshot manager.
 - Caching.

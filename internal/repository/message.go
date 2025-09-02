@@ -1,11 +1,11 @@
 package repository
 
 import (
-	"context"
-	"database/sql"
+	database "lunar_rockets/infrastructure/database"
 	"lunar_rockets/internal/domain"
 
 	"github.com/google/uuid"
+	"github.com/jmoiron/sqlx"
 )
 
 type MessageRepository interface {
@@ -15,10 +15,10 @@ type MessageRepository interface {
 }
 
 type DBMessageRepository struct {
-	db *sql.DB
+	db *sqlx.DB
 }
 
-func NewDBMessageRepository(db *sql.DB) DBMessageRepository {
+func NewDBMessageRepository(db *sqlx.DB) DBMessageRepository {
 	return DBMessageRepository{
 		db: db,
 	}
@@ -26,9 +26,10 @@ func NewDBMessageRepository(db *sql.DB) DBMessageRepository {
 
 func (r DBMessageRepository) Save(m domain.RocketMessage) error {
 
-	_, err := r.db.ExecContext(context.Background(), `
-			INSERT INTO messages (rocket_id, message_number,message_type, payload, message_time)
-			VALUES (?, ?, ?, ?, ?)`,
+	query := `INSERT INTO messages (rocket_id, message_number,message_type, payload, message_time)
+			VALUES (?, ?, ?, ?, ?)`
+
+	_, err := database.ExecRebound(r.db, query,
 		m.Metadata.Channel,
 		m.Metadata.MessageNumber,
 		m.Metadata.MessageType,
@@ -40,12 +41,12 @@ func (r DBMessageRepository) Save(m domain.RocketMessage) error {
 }
 
 func (r DBMessageRepository) LoadByRocketID(id uuid.UUID, minSeqNumber int) ([]domain.RocketMessage, error) {
-	rows, err := r.db.Query(`
-		SELECT rocket_id, message_number, message_type, payload, message_time
+	query := `SELECT rocket_id, message_number, message_type, payload, message_time
 		FROM messages
 		WHERE rocket_id = ? AND message_number > ?
-		ORDER BY message_number ASC
-	`, id.String(), minSeqNumber)
+		ORDER BY message_number ASC`
+
+	rows, err := database.QueryRebound(r.db, query, id.String(), minSeqNumber)
 
 	if err != nil {
 		return nil, err

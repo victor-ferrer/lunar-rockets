@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"lunar_rockets/internal"
+	"os"
 	"testing"
 	"time"
 
@@ -11,6 +12,9 @@ import (
 func TestMain(m *testing.M) {
 
 	go func() {
+
+		os.Setenv("ENVIRONMENT", "TEST")
+
 		service := &internal.Service{}
 		service.Start()
 	}()

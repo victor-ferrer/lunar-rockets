@@ -41,7 +41,7 @@ func (h *MessageHandler) HandlePostMessage(c *fiber.Ctx) error {
 	if err != nil {
 		// FIXME after moving to PostgreSQL we should reconsider this,
 		// Probably a typed error would be better
-		if strings.Contains(err.Error(), "UNIQUE constraint failed") {
+		if strings.Contains(strings.ToLower(err.Error()), "unique constraint") {
 			c.SendStatus(409)
 			return nil
 		} else {
