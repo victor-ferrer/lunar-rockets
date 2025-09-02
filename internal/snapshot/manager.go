@@ -30,7 +30,9 @@ func NewSnapshotManager(snpRepo SnapshotRepository, msgRepo repository.MessageRe
 func (snpm *SnapshotManager) EventCreated(evt domain.RocketMessage) {
 	id := evt.Metadata.Channel
 	snapshot, err := snpm.snapshotRepo.LoadByID(id)
-	if err != nil {
+
+	if snapshot == nil {
+
 		// no snapshot found, create a new one if message number is 1
 		if evt.Metadata.MessageNumber != 1 {
 			return

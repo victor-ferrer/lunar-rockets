@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"fmt"
 	database "lunar_rockets/infrastructure/database"
 	"lunar_rockets/internal/domain"
 
@@ -20,15 +21,24 @@ func NewDBSnapshotRepository(db *sqlx.DB) *DBSnapshotRepository {
 
 func (r *DBSnapshotRepository) LoadByID(id uuid.UUID) (*domain.RocketAggregate, error) {
 
-	row := r.db.QueryRow(`
-		SELECT rocket_id, seq_number, type, speed, mission, exploded_reason
+	query := `SELECT rocket_id, seq_number, type, speed, mission, exploded_reason
 		FROM snapshots
-		WHERE rocket_id = ?
-	`, id.String())
+		WHERE rocket_id = ?`
+
+	row, err := database.QueryRebound(r.db, query, id.String())
+
+	if err != nil {
+		return nil, err
+	}
+	defer row.Close()
+
+	if !row.Next() {
+		return nil, fmt.Errorf("snapshot not found for rocket %s", id.String())
+	}
 
 	result := domain.NewRocketAggregate()
 
-	err := row.Scan(&result.Id, &result.SeqNumber, &result.RocketType, &result.Speed, &result.Mission, &result.ExplodedReason)
+	err = row.Scan(&result.Id, &result.SeqNumber, &result.RocketType, &result.Speed, &result.Mission, &result.ExplodedReason)
 	if err != nil {
 		return nil, err
 	}
