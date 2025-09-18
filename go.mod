@@ -1,6 +1,6 @@
 module lunar_rockets
 
-go 1.24.3
+go 1.25.0
 
 require (
 	github.com/andybalholm/brotli v1.2.0 // indirect
@@ -11,7 +11,6 @@ require (
 	github.com/rivo/uniseg v0.4.7 // indirect
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
 	github.com/valyala/fasthttp v1.66.0 // indirect
-	github.com/valyala/tcplisten v1.0.0 // indirect
 )
 
 require (
@@ -29,4 +28,4 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 
-require github.com/jmoiron/sqlx v1.4.0 // indirect
+require github.com/jmoiron/sqlx v1.4.0
